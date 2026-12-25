@@ -205,7 +205,8 @@ function placeScooter(dt, barHeight, barAngle) {
 }
 
 const V = () => new THREE.Vector3();
-const pose = { hips: V(), chest: V(), hands: [V(), V()], feet: [V(), V()], look: 0 };
+const pose = { hips: V(), chest: V(), hands: [V(), V()], feet: [V(), V()], look: 0, height: 1.5 };
+const KID = 0.86; // how tall the boy is next to a grown-up
 let crouch = 0.15, squash = 0, squashV = 0, pushT = 1, lastMode = 'ground', fallSpeed = 0;
 
 function poseRider(dt, input, barHeight, barAngle, xrState) {
@@ -246,10 +247,14 @@ function poseRider(dt, input, barHeight, barAngle, xrState) {
     pose.hands[0].copy(l || aimFoot.set(-0.23, barHeight, -0.36));
     pose.hands[1].copy(r || aimFoot.set(0.23, barHeight, -0.36));
     pose.look = 0;
+    pose.height = gestures.stand + 0.12; // the body you look down at is your size
   } else {
     pose.hips.set(0, 1.03 - 0.36 * c - 0.05 * kick, 0.07 + 0.1 * c);
     const bend = 0.22 + 0.75 * c;
-    pose.chest.set(0, pose.hips.y + 0.4 * Math.cos(bend), pose.hips.z - 0.4 * Math.sin(bend));
+    // He is shorter than a grown-up, so hips, back and grips sit lower.
+    pose.hips.y = 0.14 + (pose.hips.y - 0.14) * KID;
+    pose.height = 1.75 * KID;
+    pose.chest.set(0, pose.hips.y + 0.4 * KID * Math.cos(bend), pose.hips.z - 0.4 * KID * Math.sin(bend));
     for (let i = 0; i < 2; i++) {
       const x = i ? 0.23 : -0.23;
       const h = pose.hands[i].set(x * Math.cos(barAngle), barHeight, -0.36 - x * Math.sin(barAngle));
@@ -294,15 +299,16 @@ function frame() {
     if (calibrateIn > 0) r.input = input;
     input = r.input;
     xrState = r;
-    if (r.l && r.r) {
+    // The scooter's bar follows your hands, but stays put while one is off pushing.
+    if (r.l && r.r && !input.offLeft && !input.offRight) {
       barHeight += (THREE.MathUtils.clamp((r.l.y + r.r.y) / 2, 0.75, 1.25) - barHeight) * Math.min(1, dt * 20);
       barReach += (THREE.MathUtils.clamp((r.l.z + r.r.z) / 2 + 0.36, -0.2, 0.2) - barReach) * Math.min(1, dt * 20);
-      barAngle = THREE.MathUtils.clamp(Math.atan2(r.l.z - r.r.z, r.r.x - r.l.x), -1.2, 1.2);
     }
+    barAngle = THREE.MathUtils.clamp(input.barAngle || 0, -1.2, 1.2);
     if (input.restart) { ride.reset(true); calibrate(); fade = 1; }
   } else if (playing) {
     input = readKeys(dt);
-    barHeight = 0.99;
+    barHeight = firstPerson ? 0.99 : 0.88;
     barReach = 0;
     barAngle = ride.steer * 0.5;
   }

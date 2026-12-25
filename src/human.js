@@ -1,30 +1,63 @@
-// A skinned, textured human (from the three.js examples, a Mixamo character),
-// bent into the same poses as the simple rider, which stays as a stand-in while it loads.
+// A skinned, textured boy (Microsoft Rocketbox, MIT licence), bent into the same poses
+// as the simple rider, which stays as a stand-in while he loads.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 
-const MODEL = 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r170/examples/models/gltf/Michelle.glb';
+const FOLDER = new URL('../assets/boy/', import.meta.url).href;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 export function createHuman(standIn) {
   const group = new THREE.Group();
   group.add(standIn.group);
-  let bones = null, model = null, firstPerson = false;
+  let bones = null, model = null, firstPerson = false, unit = 1;
   const rest = [];
 
-  new GLTFLoader().load(MODEL, (gltf) => {
-    model = gltf.scene;
+  const textures = new THREE.TextureLoader();
+  const map = (name, color) => {
+    const t = textures.load(`${FOLDER}${name}.jpg`);
+    if (color) t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
+  };
+  const skinOf = (part) => new THREE.MeshStandardMaterial({ map: map(`${part}_color`, true), normalMap: map(`${part}_normal`), roughness: 0.75 });
+  const materials = { body: skinOf('body'), head: skinOf('head') };
+
+  // The model file points at its original large textures; give it a blank instead.
+  const manager = new THREE.LoadingManager();
+  manager.setURLModifier((u) => (/\.tga$/i.test(u) ? 'data:,' : u));
+  manager.addHandler(/\.tga$/i, new THREE.TextureLoader(manager));
+
+  // Rocketbox bone names, under the names the posing code uses.
+  const names = { Pelvis: 'Hips', Spine: 'Spine', Spine1: 'Spine1', Spine2: 'Spine2', Neck: 'Neck', Head: 'Head' };
+  for (const [s, side] of [['L', 'Left'], ['R', 'Right']]) {
+    Object.assign(names, {
+      [`${s}UpperArm`]: `${side}Arm`, [`${s}Forearm`]: `${side}ForeArm`, [`${s}Hand`]: `${side}Hand`,
+      [`${s}Thigh`]: `${side}UpLeg`, [`${s}Calf`]: `${side}Leg`, [`${s}Foot`]: `${side}Foot`, [`${s}Toe0`]: `${side}ToeBase`,
+    });
+    ['Index', 'Middle', 'Ring', 'Pinky'].forEach((finger, i) => {
+      ['', '1', '2'].forEach((joint, n) => (names[`${s}Finger${i + 1}${joint}`] = `${side}Hand${finger}${n + 1}`));
+    });
+  }
+
+  new FBXLoader(manager).load(`${FOLDER}boy.fbx`, (object) => {
+    model = object;
     const found = {};
     model.traverse((o) => {
-      if (o.isBone) { found[o.name.replace(/^mixamorig:?/, '')] = o; rest.push([o, o.quaternion.clone(), o.position.clone()]); }
-      if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; }
+      const key = names[o.name.replace(/^Bip\d+[ _]?/, '').replace(/[ _]/g, '')];
+      if (key && !found[key]) found[key] = o;
+      if (o.isBone) rest.push([o, o.quaternion.clone(), o.position.clone()]);
+      if (o.isMesh) {
+        o.castShadow = true; o.frustumCulled = false;
+        const swap = (m) => (/head/i.test(m.name) ? materials.head : materials.body);
+        o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
+      }
     });
-    if (!found.Hips || !found.LeftHand) return;
-    // Make her 1.72 m tall and face forwards (-z).
+    if (!found.Hips || !found.LeftHand || !found.Head) return console.error('Boy model: bones not found');
+    // Work out how big he is, and face him forwards (-z).
     model.updateMatrixWorld(true);
-    const head = found.HeadTop_End || found.Head;
-    const height = head.getWorldPosition(V()).y - found.LeftToeBase.getWorldPosition(V()).y;
-    model.scale.multiplyScalar(1.72 / height);
+    const height = (found.Head.getWorldPosition(V()).y - found.LeftToeBase.getWorldPosition(V()).y) / 0.87;
+    unit = model.scale.x / height;
+    model.scale.setScalar(unit * 1.5);
     model.rotation.y = Math.PI;
     group.add(model);
     group.remove(standIn.group);
@@ -76,6 +109,7 @@ export function createHuman(standIn) {
     pose(p) {
       if (!bones) return standIn.pose(p);
       for (const [bone, quat, pos] of rest) { bone.quaternion.copy(quat); bone.position.copy(pos); bone.scale.setScalar(1); }
+      model.scale.setScalar(unit * p.height); // a boy on screen, your own size in the headset
       group.updateWorldMatrix(true, true);
       group.getWorldQuaternion(space);
 

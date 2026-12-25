@@ -5,14 +5,15 @@ export function createGestures() {
   let stand = 1.6, prevHead = null, prevL = null, prevR = null;
   let crouched = 0, pushWait = 0, hopWait = 0, trickWait = 0, raised = 0, headV = 0;
   const vel = { l: [0, 0, 0], r: [0, 0, 0] };
+  let barY = null, offBar = 0, held = 0; // grip height, time left with a hand off, bar angle
 
   return {
-    calibrate(headY) { stand = headY; prevHead = prevL = prevR = null; },
+    calibrate(headY) { stand = headY; prevHead = prevL = prevR = barY = null; offBar = held = 0; },
     get stand() { return stand; },
 
     // ride: the ride state. Returns { steer, pump, brake, crouch, restart }.
     update(dt, ride, head, l, r, brake) {
-      const out = { steer: 0, pump: 0, brake, crouch: 0, restart: false };
+      const out = { steer: 0, barAngle: 0, offLeft: false, offRight: false, pump: 0, brake, crouch: 0, restart: false };
       if (dt <= 0) return out;
       pushWait -= dt; hopWait -= dt; trickWait -= dt; crouched -= dt;
 
@@ -37,11 +38,24 @@ export function createGestures() {
       }
       prevL = { x: l.x, y: l.y, z: l.z }; prevR = { x: r.x, y: r.y, z: r.z };
 
-      // Handlebar angle: the line from left hand to right hand.
+      // A hand that drops below the grips (or sweeps back and down) has left the bar.
+      // Crouching lowers everything together, so measure from the head.
+      const lDrop = head.y - l.y, rDrop = head.y - r.y;
+      if (barY === null) barY = Math.min(lDrop, rDrop);
+      const low = (drop, v) => drop > barY + 0.13 || (v[2] > 0.4 && v[1] - headV < -0.3);
+      out.offLeft = low(lDrop, vel.l); out.offRight = low(rDrop, vel.r);
+      if (out.offLeft || out.offRight) offBar = 0.25; else offBar -= dt;
+      // Learn where you hold the bar while both hands are level and calm.
+      const calm = Math.hypot(...vel.l) < 0.35 && Math.hypot(...vel.r) < 0.35;
+      if (calm && Math.abs(l.y - r.y) < 0.1) barY += ((lDrop + rDrop) / 2 - barY) * Math.min(1, dt * 1.5);
+
+      // Handlebar angle: the line from left hand to right hand. Straight while a hand is away.
       const angle = Math.atan2(-(r.z - l.z), r.x - l.x);
-      const dead = 0.08;
-      const bothForward = l.z < 0.05 && r.z < 0.05;
-      if (bothForward && Math.abs(angle) > dead) out.steer = Math.sign(angle) * Math.min(1, (Math.abs(angle) - dead) / 0.7);
+      const onBar = offBar <= 0 && l.z < 0.05 && r.z < 0.05;
+      held += ((onBar ? angle : 0) - held) * (onBar ? Math.min(1, dt * 14) : 1);
+      out.barAngle = held;
+      const dead = 0.1;
+      if (Math.abs(held) > dead) out.steer = Math.sign(held) * Math.min(1, (Math.abs(held) - dead) / 0.7);
 
       // Both hands above the head = start over.
       raised = l.y > head.y + 0.15 && r.y > head.y + 0.15 ? raised + dt : 0;
@@ -50,8 +64,8 @@ export function createGestures() {
       const [lx, ly, lz] = vel.l, [rx, ry, rz] = vel.r;
       if (ride.mode === 'ground') {
         // Push: exactly one hand sweeps backwards, low.
-        const lPush = lz > 1.3 && Math.abs(rz) < 0.7 && l.y < head.y - 0.45;
-        const rPush = rz > 1.3 && Math.abs(lz) < 0.7 && r.y < head.y - 0.45;
+        const lPush = lz > 0.85 && Math.abs(rz) < 0.7 && out.offLeft && !out.offRight;
+        const rPush = rz > 0.85 && Math.abs(lz) < 0.7 && out.offRight && !out.offLeft;
         if ((lPush || rPush) && pushWait <= 0) { ride.push(); pushWait = 0.55; }
       } else if (ride.mode === 'air' && trickWait <= 0 && ride.airTime > 0.06) {
         let t = null;
