@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunny Stunt Park</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #7cc8ff; font: 16px/1.45 system-ui, sans-serif; }
+  canvas { display: block; }
+  #overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(10,30,60,.45); }
+  #overlay[hidden] { display: none; }
+  .card { background: #fff; color: #17324d; border-radius: 18px; padding: 22px 28px; max-width: 620px; max-height: 80vh; overflow: auto; margin: 16px; box-shadow: 0 20px 60px #0005; }
+  h1 { margin: 0 0 8px; font-size: 34px; color: #ff5a36; }
+  h2 { margin: 14px 0 4px; font-size: 16px; }
+  table { border-collapse: collapse; width: 100%; }
+  td { padding: 2px 8px 2px 0; vertical-align: top; }
+  button#desktop { margin-top: 14px; font: 600 17px system-ui; padding: 11px 26px; border: 0; border-radius: 10px; background: #ff5a36; color: #fff; cursor: pointer; }
+  #VRButton { z-index: 2; }
+  #VRButton[hidden], #VRButton[hidden] + a { display: none !important; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="overlay"><div class="card">
+  <h1>Sunny Stunt Park</h1>
+  <div>Stand up, hold the handlebar with both hands, and ride. Works with controllers or bare hands.</div>
+  <h2>In VR</h2>
+  <table>
+    <tr><td><b>Push off</b></td><td>Swing one hand back past your hip</td></tr>
+    <tr><td><b>Steer</b></td><td>Turn the handlebar (one hand forward, the other back)</td></tr>
+    <tr><td><b>Pump</b></td><td>Bend your knees, then stand up on the ramps to gain speed</td></tr>
+    <tr><td><b>Hop</b></td><td>Crouch, then spring up fast</td></tr>
+    <tr><td><b>Brake</b></td><td>Squeeze both triggers (or pinch with both hands)</td></tr>
+    <tr><td><b>Restart</b></td><td>Hold both hands above your head (or press A)</td></tr>
+  </table>
+  <h2>Tricks (in the air)</h2>
+  <table>
+    <tr><td><b>Tailwhip</b></td><td>Swing both hands sideways</td></tr>
+    <tr><td><b>Barspin</b></td><td>Flick one hand up</td></tr>
+    <tr><td><b>Backflip</b></td><td>Pull both hands to your chest</td></tr>
+    <tr><td><b>Front flip</b></td><td>Push both hands forward</td></tr>
+    <tr><td><b>180 / 360</b></td><td>Turn the bar while in the air. If you don't turn, you land rolling backwards</td></tr>
+    <tr><td><b>No-hander</b></td><td>Spread your arms wide</td></tr>
+  </table>
+  <h2>On this computer</h2>
+  <div>W push · A/D steer · S brake · hold Space then release to hop · 1–5 tricks · A/D in the air to spin · R restart · V first-person view (drag to look around)</div>
+  <button id="desktop">Play on this computer</button>
+</div></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
